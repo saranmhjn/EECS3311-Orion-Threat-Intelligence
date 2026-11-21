@@ -4,6 +4,7 @@ import ca.yorku.eecs3311.orion.controller.AgentController;
 import ca.yorku.eecs3311.orion.database.DatabaseManager;
 import ca.yorku.eecs3311.orion.model.ThreatAdvisory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
@@ -44,6 +45,10 @@ public class OrionCLI {
             System.out.print(CYAN + "orion" + RED + "(cti)" + RESET + "> ");
             String input = scanner.nextLine().trim();
 
+            if (input.isEmpty()) {
+                continue;
+            }
+
             if (input.equalsIgnoreCase("exit") || input.equalsIgnoreCase("quit")) {
                 System.out.println(YELLOW + "[*] Terminating Orion CLI session. Stay secure." + RESET);
                 running = false;
@@ -57,7 +62,7 @@ public class OrionCLI {
     private void handleCommand(String command) {
         String[] parts = command.split("\\s+", 2);
         String cmd = parts[0].toLowerCase();
-        String arg = parts.length > 1 ? parts[1] : "";
+        String arg = parts.length > 1 ? parts[1].trim() : "";
 
         switch (cmd) {
             case "help":
@@ -88,6 +93,27 @@ public class OrionCLI {
                     System.out.println("\n" + GREEN + "=== MITIGATION PLAYBOOK ===" + RESET + "\n" + playbook);
                 }
                 break;
+            case "triage":
+                if (arg.isEmpty()) {
+                    System.out.println(RED + "[!] Error: Specify a CVE ID (e.g., triage CVE-2026-97229)" + RESET);
+                } else {
+                    System.out.println(YELLOW + "[*] Evaluating dynamic triage for " + arg + "..." + RESET);
+                    String triageResult = controller.evaluateAdvisoryTriage(arg, "Windows Server, AWS Cloud");
+                    System.out.println("\n" + GREEN + "=== DYNAMIC AUTO-TRIAGE ===" + RESET + "\n" + triageResult);
+                }
+                break;
+            case "gaps":
+                if (arg.isEmpty()) {
+                    System.out.println(RED + "[!] Error: Specify a CVE ID (e.g., gaps CVE-2026-97229)" + RESET);
+                } else {
+                    System.out.println(YELLOW + "[*] Running security control gap analysis for " + arg + "..." + RESET);
+                    String gapResult = controller.evaluateSecurityGaps(arg, List.of("Firewall", "EDR"));
+                    System.out.println("\n" + GREEN + "=== SECURITY CONTROL GAP ANALYSIS ===" + RESET + "\n" + gapResult);
+                }
+                break;
+            case "export":
+                exportAdvisories(arg);
+                break;
             case "correlate":
                 if (arg.isEmpty()) {
                     System.out.println(RED + "[!] Error: Provide a path to a log file." + RESET);
@@ -95,7 +121,7 @@ public class OrionCLI {
                     System.out.println(YELLOW + "[*] Scanning audit log: " + arg + "..." + RESET);
                     List<String> anomalies = controller.correlateLogs(arg);
                     System.out.println("\n" + GREEN + "=== LOG CORRELATION RESULTS ===" + RESET);
-                    if (anomalies.isEmpty()) {
+                    if (anomalies == null || anomalies.isEmpty()) {
                         System.out.println("No anomalies or threat signatures detected.");
                     } else {
                         anomalies.forEach(a -> System.out.println(" ⚡ " + a));
@@ -108,7 +134,11 @@ public class OrionCLI {
                 } else {
                     List<String> iocs = controller.extractIocsFromText(arg);
                     System.out.println("\n" + GREEN + "=== EXTRACTED IOCs ===" + RESET);
-                    iocs.forEach(i -> System.out.println(" 🎯 " + i));
+                    if (iocs == null || iocs.isEmpty()) {
+                        System.out.println("No active Indicators of Compromise found.");
+                    } else {
+                        iocs.forEach(i -> System.out.println(" 🎯 " + i));
+                    }
                 }
                 break;
             case "query":
@@ -178,6 +208,50 @@ public class OrionCLI {
         }
     }
 
+    private void exportAdvisories(String arg) {
+        if (arg.isEmpty()) {
+            System.out.println(RED + "[!] Usage: export <CVE-ID|CVE1,CVE2|all> [filename.md]" + RESET);
+            return;
+        }
+
+        String[] exportParts = arg.split("\\s+", 2);
+        String target = exportParts[0];
+        String filename = exportParts.length > 1 ? exportParts[1].trim() : "report.md";
+
+        List<ThreatAdvisory> allAdvisories = controller.getStoredAdvisories();
+        List<ThreatAdvisory> selected = new ArrayList<>();
+
+        if (target.equalsIgnoreCase("all")) {
+            selected.addAll(allAdvisories);
+        } else {
+            String[] requestedIds = target.split(",");
+            for (String reqId : requestedIds) {
+                String cleanId = reqId.trim();
+                for (ThreatAdvisory adv : allAdvisories) {
+                    if (adv.getId() != null && adv.getId().equalsIgnoreCase(cleanId)) {
+                        if (!selected.contains(adv)) {
+                            selected.add(adv);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (selected.isEmpty()) {
+            System.out.println(RED + "[!] No matching advisories found for: " + target + RESET);
+            return;
+        }
+
+        System.out.println(YELLOW + "[*] Exporting " + selected.size() + " advisory(s) to " + filename + "..." + RESET);
+        boolean success = controller.exportThreatBriefing(selected, filename);
+        if (success) {
+            System.out.println(GREEN + "[+] Export complete: " + filename + RESET);
+        } else {
+            System.out.println(RED + "[!] Export failed." + RESET);
+        }
+    }
+
     private String safeStr(String val, int maxLen) {
         if (val == null) return "N/A";
         return val.length() > maxLen ? val.substring(0, maxLen - 3) + "..." : val;
@@ -200,15 +274,18 @@ public class OrionCLI {
 
     private void printHelp() {
         System.out.println(GREEN + "\n--- ORION CLI COMMAND REFERENCE ---" + RESET);
-        System.out.println("  list [limit]         - Display truncated threat advisories (default: 15)");
-        System.out.println("  sync <cisa|nist>     - Ingest latest CVE feeds from CISA or NIST");
-        System.out.println("  summarize <CVE-ID>   - Generate an AI executive summary for a specific CVE");
-        System.out.println("  mitigate <CVE-ID>    - Generate an enterprise mitigation playbook");
-        System.out.println("  correlate <filepath> - Scan an audit log file for threat signatures");
-        System.out.println("  iocs <text>          - Extract defanged IPs, hashes, and domains from text");
-        System.out.println("  query <question>     - Ask Orion AI a natural language security question");
-        System.out.println("  clear                - Clear screen and reload banner");
-        System.out.println("  exit                 - Terminate the CLI session");
+        System.out.println("  list [limit]                      - Display truncated threat advisories (default: 15)");
+        System.out.println("  sync <cisa|nist>                  - Ingest latest CVE feeds from CISA or NIST");
+        System.out.println("  summarize <CVE-ID>                - Generate an AI executive summary for a specific CVE");
+        System.out.println("  mitigate <CVE-ID>                 - Generate an enterprise mitigation playbook");
+        System.out.println("  triage <CVE-ID>                   - Evaluate dynamic priority and triage for a CVE");
+        System.out.println("  gaps <CVE-ID>                     - Analyze security control gaps (Firewall, EDR)");
+        System.out.println("  export <CVE|CVE1,CVE2|all> [file] - Export advisory briefing to Markdown (default: report.md)");
+        System.out.println("  correlate <filepath>              - Scan an audit log file for threat signatures");
+        System.out.println("  iocs <text>                       - Extract defanged IPs, hashes, and domains from text");
+        System.out.println("  query <question>                  - Ask Orion AI a natural language security question");
+        System.out.println("  clear                             - Clear screen and reload banner");
+        System.out.println("  exit                              - Terminate the CLI session");
     }
 
     public static void main(String[] args) {

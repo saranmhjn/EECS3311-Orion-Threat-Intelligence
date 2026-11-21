@@ -66,6 +66,9 @@ Examples of environment configuration, report, ioc prompt, and log files are ava
 | `sync <cisa\|nist>` | Ingest latest CVE feeds from CISA KEV or NIST NVD |
 | `summarize <CVE-ID>` | Generate an AI executive summary for a specific vulnerability |
 | `mitigate <CVE-ID>` | Generate an enterprise mitigation playbook |
+| `triage <CVE-ID>` | Evaluate dynamic priority and triage for a specific CVE |
+| `gaps <CVE-ID>` | Analyze security control gaps (Firewall, EDR) for a specific CVE |
+| `export <CVE\|CVE1,CVE2\|all> [file]` | Export single, batch, or all advisories to a Markdown briefing (default: `report.md`) |
 | `correlate <filepath>` | Scan a local audit log file for threat signatures |
 | `iocs <text>` | Extract defanged IPs, hashes, and domains from unstructured text |
 | `query <question>` | Ask Orion AI a natural language security question |
@@ -110,6 +113,54 @@ orion(cti)>  query What is an APT?
 - **APT** stands for *Advanced Persistent Threat*, a sophisticated, long?term cyber?attack targeting specific organizations.
 - Attackers use stealthy methods, often backed by nation?states, to remain undetected while exfiltrating data.
 - They combine multiple tactics (malware, zero?day exploits, social engineering) and maintain footholds for months or years.
+
+orion(cti)> gaps CVE-2026-88779
+[*] Running security control gap analysis for CVE-2026-88779...
+
+=== SECURITY CONTROL GAP ANALYSIS ===
+### Gap Analysis for CVE-2026-88779
+
+**Active Coverage**
+- Firewall blocks inbound traffic to NetScaler management ports by default.
+- EDR monitors process behavior and can alert on anomalous memory?corruption attempts.
+
+**Blind Spots**
+- Outbound traffic from compromised NetScaler may bypass firewall inspection if egress rules are lax.
+- EDR signatures may not yet include the specific memory?buffer exploit pattern for this CVE.
+
+**Remediation Gaps**
+- No vendor?provided rule set updates deployed to the firewall for this CVE.
+- EDR policy lacks a custom detection rule for the Citrix NetScaler buffer overflow behavior.
+
+**Immediate Recommendation**
+- Deploy the vendor?s mitigation script on all NetScaler ADC/Gateway instances.
+- Update firewall ACLs to restrict all external access to NetScaler management interfaces.
+- Create a custom EDR rule to flag abnormal memory allocation calls in NetScaler processes.
+- Verify compliance with CISA BOD?26?04 patching timeline and document remediation status.
+
+orion(cti)> triage CVE-2026-88779
+[*] Evaluating dynamic triage for CVE-2026-88779...
+
+=== DYNAMIC AUTO-TRIAGE ===
+### Dynamic Triage for CVE-2026-88779
+**Tactical Priority**
+- Score: CRITICAL
+
+**Applicability**
+- The vulnerability affects Citrix NetScaler ADC/Gateway deployments on Windows Server instances hosted in AWS, necessitating urgent remediation.
+
+**SLA Recommendation**
+- Apply vendor mitigations or patches within 48?hours for all exposed assets and verify compliance with CISA BOD?26?04 guidelines.
+
+orion(cti)> export CVE-2026-88779
+[*] Exporting 1 advisory(s) to report.md...
+Successfully exported threat briefing to: report.md
+[+] Export complete: report.md
+
+orion(cti)> export CVE-2026-97229,CVE-2026-96951,CVE-2026-96656
+[*] Exporting 3 advisory(s) to report.md...
+Successfully exported threat briefing to: report.md
+[+] Export complete: report.md
 
 ```
 
