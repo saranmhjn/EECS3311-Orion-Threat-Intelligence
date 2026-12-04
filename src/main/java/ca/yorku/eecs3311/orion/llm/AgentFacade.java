@@ -36,11 +36,15 @@ public class AgentFacade {
 
     /*@ requires goal != null && goal.length() > 0; @*/
     public String processGoal(String goal) {
+        return processGoal(goal, null);
+    }
+
+    public String processGoal(String goal, io.opentelemetry.api.OpenTelemetry telemetry) {
         try {
             memory.appendContext("User Query: " + goal);
             String context = memory.retrieveContext();
             String prompt = promptBuilder.buildQueryPrompt(goal, context);
-            String response = llmClient.generate(prompt);
+            String response = telemetry == null ? llmClient.generate(prompt) : llmClient.generate(prompt, telemetry);
             memory.appendContext("Agent Response: " + response);
             return response;
         } catch (Exception e) {

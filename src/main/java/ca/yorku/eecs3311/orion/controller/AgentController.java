@@ -105,6 +105,11 @@ public class AgentController {
     public String handleNaturalQuery(String query) {
         return agentFacade.processGoal(query);
     }
+
+    /** Handles a query with the request-scoped telemetry supplied by eval-session. */
+    public String handleNaturalQuery(String query, io.opentelemetry.api.OpenTelemetry telemetry) {
+        return agentFacade.processGoal(query, telemetry);
+    }
     
     /*@ requires cmd != null; @*/
     public boolean executeCommand(SecurityCommand cmd) {

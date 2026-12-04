@@ -1,15 +1,11 @@
 package ca.yorku.eecs3311.orion.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.models.chat.completions.ChatCompletion;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.openai.v1_1.OpenAITelemetry;
 
 /**
  * Concrete implementation of LLMClient for Groq's LLaMA 3 70B model.
@@ -17,18 +13,11 @@ import java.time.Duration;
  */
 public class GroqLLMClient implements LLMClient {
 
-    private String apiKey;
-    private HttpClient httpClient;
-    private ObjectMapper objectMapper;
-    
-    // Groq's OpenAI-compatible endpoint
-    private static final String API_BASE_URL = "https://api.groq.com/openai/v1/chat/completions";
+    private final String apiKey;
+    private final OpenAIClient rawClient;
+    private static final String API_BASE_URL = "https://api.groq.com/openai/v1";
 
     public GroqLLMClient() {
-        this.httpClient = HttpClient.newHttpClient();
-        this.objectMapper = new ObjectMapper();
-        
-        // Safely parse the .env file natively
         String envKey = System.getenv("GROQ_API_KEY");
         if (envKey == null || envKey.isEmpty()) {
             try {
@@ -44,74 +33,35 @@ public class GroqLLMClient implements LLMClient {
             }
         }
         
-        this.apiKey = (envKey != null && !envKey.isEmpty()) ? envKey.trim() : "MISSING_API_KEY";
+        this.apiKey = (envKey != null && !envKey.isEmpty()) ? envKey.trim() : null;
+        this.rawClient = this.apiKey == null ? null : OpenAIOkHttpClient.builder()
+                .apiKey(this.apiKey).baseUrl(API_BASE_URL).build();
     }
 
     @Override
     public String generate(String prompt) {
-        if ("MISSING_API_KEY".equals(this.apiKey)) {
+        return generateWithClient(prompt, null);
+    }
+
+    @Override
+    public String generate(String prompt, OpenTelemetry telemetry) {
+        return generateWithClient(prompt, telemetry);
+    }
+
+    private String generateWithClient(String prompt, OpenTelemetry telemetry) {
+        if (this.rawClient == null) {
             return "[Offline Simulation] Groq API Key missing. Please check your .env file.";
         }
-
         try {
-            String requestBody = buildRequestBody(prompt);
-            
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(API_BASE_URL))
-                    .header("Authorization", "Bearer " + this.apiKey)
-                    .header("Content-Type", "application/json")
-                    .timeout(Duration.ofSeconds(15)) // Prevents infinite UI hangs
-                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
-                    .build();
-
-            int maxRetries = 3;
-            for (int i = 0; i < maxRetries; i++) {
-                try {
-                    HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
-                    if (response.statusCode() == 200) {
-                        return parseResponseBody(response.body());
-                    } else if (response.statusCode() == 429 || response.statusCode() == 503) {
-                        if (i == maxRetries - 1) {
-                            return "LLM API Error: Groq servers overloaded (HTTP " + response.statusCode() + ").";
-                        }
-                        Thread.sleep(1000 * (i + 1));
-                    } else {
-                        return "LLM API Error (HTTP " + response.statusCode() + "): " + response.body();
-                    }
-                } catch (java.net.http.HttpTimeoutException e) {
-                    if (i == maxRetries - 1) {
-                        return "LLM API Error: The connection to Groq timed out.";
-                    }
-                }
-            }
+            OpenAIClient client = telemetry == null ? rawClient : OpenAITelemetry.builder(telemetry)
+                    .setCaptureMessageContent(true).build().wrap(rawClient);
+            ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
+                    .model("openai/gpt-oss-120b")
+                    .addUserMessage(prompt).build();
+            ChatCompletion reply = client.chat().completions().create(params);
+            return reply.choices().get(0).message().content().orElse("Warning: AI returned an empty response.");
         } catch (Exception e) {
-            return "Critical LLM Client Exception: " + e.getMessage();
+            return "LLM API Error: " + e.getMessage();
         }
-        return "Warning: AI request failed.";
-    }
-
-    private String buildRequestBody(String prompt) throws Exception {
-        ObjectNode root = objectMapper.createObjectNode();
-        
-        // Target the specific LLaMA 3 model from your Stage 1 architecture
-        root.put("model", "openai/gpt-oss-120b"); 
-        
-        ArrayNode messages = root.putArray("messages");
-        ObjectNode message = messages.addObject();
-        message.put("role", "user");
-        message.put("content", prompt);
-        
-        return objectMapper.writeValueAsString(root);
-    }
-
-    private String parseResponseBody(String jsonResponse) throws Exception {
-        JsonNode root = objectMapper.readTree(jsonResponse);
-        JsonNode choices = root.path("choices");
-        
-        if (choices.isArray() && !choices.isEmpty()) {
-            return choices.get(0).path("message").path("content").asText();
-        }
-        return "Warning: AI returned an unparseable response.";
     }
 }

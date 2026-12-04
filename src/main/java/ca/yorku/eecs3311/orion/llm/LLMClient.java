@@ -18,4 +18,9 @@ public interface LLMClient {
       @ ensures \result != null;
       @*/
     String generate(String prompt) throws Exception;
+
+    /** Generate using request-scoped telemetry when available. */
+    default String generate(String prompt, io.opentelemetry.api.OpenTelemetry telemetry) throws Exception {
+        return generate(prompt);
+    }
 }
