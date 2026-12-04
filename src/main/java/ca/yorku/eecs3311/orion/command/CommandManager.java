@@ -25,6 +25,7 @@ public class CommandManager {
       @ ensures \result == true ==> history.contains(cmd);
       @*/
     public boolean invoke(SecurityCommand cmd) {
+        if (cmd == null) throw new IllegalArgumentException("Command must not be null");
         boolean success = cmd.execute();
         if (success) {
             history.push(cmd);
@@ -38,8 +39,10 @@ public class CommandManager {
     /*@ ensures \result == true || \result == false; @*/
     public boolean undoLast() {
         if (!history.isEmpty()) {
-            SecurityCommand cmd = history.pop();
-            return cmd.undo();
+            SecurityCommand cmd = history.peek();
+            boolean undone = cmd.undo();
+            if (undone) history.pop();
+            return undone;
         }
         System.out.println("No commands available to undo.");
         return false;

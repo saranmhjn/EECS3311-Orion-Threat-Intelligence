@@ -9,7 +9,7 @@ import java.sql.Statement;
  * Manages the SQLite database connection and initialization for Orion Threat Intelligence.
  * Ensures the local schema is properly configured before data ingestion.
  */
-public class DatabaseManager {
+public class DatabaseManager implements AutoCloseable {
 
     // The JDBC connection string pointing to the local SQLite database file
     private static final String DB_URL = "jdbc:sqlite:orion.db";
@@ -33,7 +33,15 @@ public class DatabaseManager {
       @ ensures !this.connection.isClosed();
       @*/
     public DatabaseManager() throws SQLException {
-        this.connection = DriverManager.getConnection(DB_URL);
+        this(DB_URL);
+    }
+
+    /** Opens the requested JDBC URL; useful for isolated local stores and tests. */
+    public DatabaseManager(String jdbcUrl) throws SQLException {
+        if (jdbcUrl == null || jdbcUrl.isBlank()) {
+            throw new IllegalArgumentException("JDBC URL must not be blank");
+        }
+        this.connection = DriverManager.getConnection(jdbcUrl);
         initializeTables();
     }
 
@@ -75,5 +83,10 @@ public class DatabaseManager {
       @*/
     public Connection getConnection() {
         return connection;
+    }
+
+    @Override
+    public void close() throws SQLException {
+        if (connection != null && !connection.isClosed()) connection.close();
     }
 }

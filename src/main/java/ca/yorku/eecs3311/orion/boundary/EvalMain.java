@@ -29,36 +29,7 @@ public final class EvalMain {
         try {
             database = new DatabaseManager();
             AgentController controller = new AgentController(database);
-            BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-            String line;
-            while ((line = in.readLine()) != null) {
-                JSONObject request = new JSONObject(line);
-                String id = request.getString("id");
-                String output;
-                boolean telemetryOk = false;
-                try (EvalTrace trace = EvalTrace.fromSettings(request.getJSONObject("otlp"))) {
-                    Span invocation = trace.tracer().spanBuilder("invoke_agent orion").startSpan();
-                    invocation.setAttribute("gen_ai.operation.name", "invoke_agent");
-                    try (Scope scope = invocation.makeCurrent()) {
-                        output = controller.handleNaturalQuery(request.getString("input"), trace.telemetry());
-                        invocation.setStatus(StatusCode.OK);
-                    } catch (RuntimeException error) {
-                        invocation.setStatus(StatusCode.ERROR);
-                        throw error;
-                    } finally {
-                        invocation.end();
-                    }
-                    try {
-                        trace.requireDelivered();
-                        telemetryOk = true;
-                    } catch (RuntimeException exportError) {
-                        System.err.println("Trace export incomplete; returning the actual answer.");
-                    }
-                }
-                protocolOut.println(new JSONObject().put("id", id).put("output", output)
-                        .put("telemetry_export_ok", telemetryOk));
-                if (protocolOut.checkError()) throw new IllegalStateException("Response pipe closed");
-            }
+            runSession(System.in, protocolOut, controller);
         } catch (Exception error) {
             System.err.println("Evaluation failed. Check agent execution and trace export.");
             System.exit(1);
@@ -67,6 +38,41 @@ public final class EvalMain {
                 try { database.getConnection().close(); }
                 catch (Exception error) { System.err.println("Could not close database connection."); }
             }
+        }
+    }
+
+    /** Runs the line protocol with an injected controller for isolated integration tests. */
+    static void runSession(java.io.InputStream input, PrintWriter protocolOut,
+                           AgentController controller) throws Exception {
+        BufferedReader in = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+        String line;
+        while ((line = in.readLine()) != null) {
+            JSONObject request = new JSONObject(line);
+            String id = request.getString("id");
+            String output;
+            boolean telemetryOk = false;
+            try (EvalTrace trace = EvalTrace.fromSettings(request.getJSONObject("otlp"))) {
+                Span invocation = trace.tracer().spanBuilder("invoke_agent orion").startSpan();
+                invocation.setAttribute("gen_ai.operation.name", "invoke_agent");
+                try (Scope scope = invocation.makeCurrent()) {
+                    output = controller.handleNaturalQuery(request.getString("input"), trace.telemetry());
+                    invocation.setStatus(StatusCode.OK);
+                } catch (RuntimeException error) {
+                    invocation.setStatus(StatusCode.ERROR);
+                    throw error;
+                } finally {
+                    invocation.end();
+                }
+                try {
+                    trace.requireDelivered();
+                    telemetryOk = true;
+                } catch (RuntimeException exportError) {
+                    System.err.println("Trace export incomplete; returning the actual answer.");
+                }
+            }
+            protocolOut.println(new JSONObject().put("id", id).put("output", output)
+                    .put("telemetry_export_ok", telemetryOk));
+            if (protocolOut.checkError()) throw new IllegalStateException("Response pipe closed");
         }
     }
 }

@@ -45,6 +45,7 @@ public class AdvisoryRepository {
 
     /*@ requires advisories != null; @*/
     public void saveAll(List<ThreatAdvisory> advisories) {
+        if (advisories == null) throw new IllegalArgumentException("Advisories must not be null");
         String insertSQL = "INSERT OR REPLACE INTO threat_advisories " +
                    "(id, title, severity, vendor, product, threat_type, description, published_date) " +
                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"; // <-- Must be exactly 8 question marks
@@ -140,7 +141,8 @@ public class AdvisoryRepository {
       @*/
     public List<ThreatAdvisory> findByCriteria(AdvisoryFilter filter) {
         List<ThreatAdvisory> results = new ArrayList<>();
-        StringBuilder querySQL = new StringBuilder("SELECT id, title, severity, vendor, product, threat_type, description FROM threat_advisories WHERE 1=1");
+        if (filter == null) throw new IllegalArgumentException("Filter must not be null");
+        StringBuilder querySQL = new StringBuilder("SELECT id, title, severity, vendor, product, threat_type, description, published_date FROM threat_advisories WHERE 1=1");
         
         if (filter.getSeverityThreshold() != null && !filter.getSeverityThreshold().isEmpty()) {
             querySQL.append(" AND severity = ?");

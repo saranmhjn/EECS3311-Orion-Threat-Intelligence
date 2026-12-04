@@ -25,6 +25,8 @@ public class ReportExporter {
       @ ensures \result == true || \result == false;
       @*/
     public boolean exportToMarkdown(List<ThreatAdvisory> advisories, String filePath) {
+        if (advisories == null) throw new IllegalArgumentException("Advisories must not be null");
+        if (filePath == null || filePath.isBlank()) throw new IllegalArgumentException("File path must not be blank");
         StringBuilder sb = new StringBuilder();
         
         sb.append("# Orion Threat Intelligence - Executive Briefing\n");

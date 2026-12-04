@@ -19,6 +19,7 @@ public class LogParserTool implements Tool {
 
     @Override
     public Object execute(Map<String, Object> args) throws Exception {
+        if (args == null) throw new IllegalArgumentException("Tool arguments must not be null");
         String filePath = (String) args.get("filePath");
         List<String> anomalies = new ArrayList<>();
 

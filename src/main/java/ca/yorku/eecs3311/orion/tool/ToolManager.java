@@ -23,6 +23,9 @@ public class ToolManager {
      */
     /*@ requires tool != null; @*/
     public void registerTool(Tool tool) {
+        if (tool == null || tool.getName() == null || tool.getName().isBlank()) {
+            throw new IllegalArgumentException("Tool and tool name must not be null or blank");
+        }
         tools.put(tool.getName(), tool);
     }
 
@@ -33,6 +36,8 @@ public class ToolManager {
       @ requires name != null && args != null; 
       @*/
     public Object executeTool(String name, Map<String, Object> args) throws Exception {
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Tool name must not be blank");
+        if (args == null) throw new IllegalArgumentException("Tool arguments must not be null");
         Tool tool = tools.get(name);
         if (tool != null) {
             return tool.execute(args);

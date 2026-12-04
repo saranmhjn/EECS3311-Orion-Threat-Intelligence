@@ -40,6 +40,7 @@ public class AgentFacade {
     }
 
     public String processGoal(String goal, io.opentelemetry.api.OpenTelemetry telemetry) {
+        if (goal == null || goal.isBlank()) throw new IllegalArgumentException("Goal must not be blank");
         try {
             memory.appendContext("User Query: " + goal);
             String context = memory.retrieveContext();

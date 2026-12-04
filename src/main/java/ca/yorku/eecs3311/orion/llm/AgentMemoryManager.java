@@ -27,6 +27,7 @@ public class AgentMemoryManager {
       @ ensures conversationBuffer.size() == \old(conversationBuffer.size()) + 1;
       @*/
     public void appendContext(String message) {
+        if (message == null) throw new IllegalArgumentException("Memory message must not be null");
         this.conversationBuffer.add(message);
     }
 

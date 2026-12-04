@@ -1,7 +1,7 @@
 package ca.yorku.eecs3311.orion.util;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -35,7 +35,7 @@ public class IocExtractor {
       @ ensures \result != null;
       @*/
     public List<String> extractIocs(String unstructuredText) {
-        Set<String> iocs = new HashSet<>();
+        Set<String> iocs = new LinkedHashSet<>();
 
         if (unstructuredText == null || unstructuredText.isEmpty()) {
             return new ArrayList<>(iocs);

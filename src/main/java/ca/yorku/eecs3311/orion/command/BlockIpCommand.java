@@ -4,6 +4,9 @@ package ca.yorku.eecs3311.orion.command;
  * Concrete command to block a malicious IP address.
  */
 public class BlockIpCommand implements SecurityCommand {
+
+    private static final java.util.regex.Pattern IPV4 = java.util.regex.Pattern.compile(
+            "^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}$");
     
     private String ipAddress;
 
@@ -14,6 +17,9 @@ public class BlockIpCommand implements SecurityCommand {
       @ ensures this.ipAddress == ipAddress;
       @*/
     public BlockIpCommand(String ipAddress) {
+        if (ipAddress == null || !IPV4.matcher(ipAddress).matches()) {
+            throw new IllegalArgumentException("A valid IPv4 address is required");
+        }
         this.ipAddress = ipAddress;
     }
 

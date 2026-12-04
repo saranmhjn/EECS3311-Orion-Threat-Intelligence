@@ -42,11 +42,16 @@ public class AgentController {
 
     /*@ requires dbManager != null; @*/
     public AgentController(DatabaseManager dbManager) {
+        this(dbManager, new GroqLLMClient());
+    }
+
+    /** Constructor for deterministic tests and alternate LLM implementations. */
+    public AgentController(DatabaseManager dbManager, ca.yorku.eecs3311.orion.llm.LLMClient llmClient) {
+        if (dbManager == null || llmClient == null) throw new IllegalArgumentException("Controller dependencies must not be null");
         this.advisoryRepo = new AdvisoryRepository(dbManager.getConnection());
         this.apiClient = new NvdApiClient();
         this.parserFactory = new AdvisoryParserFactory();
-        //this.agentFacade = new AgentFacade(new GeminiLLMClient());
-        this.agentFacade = new AgentFacade(new GroqLLMClient());
+        this.agentFacade = new AgentFacade(llmClient);
         this.commandManager = new CommandManager();
         this.observers = new ArrayList<>();
     }
