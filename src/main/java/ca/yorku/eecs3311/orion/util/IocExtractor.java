@@ -24,8 +24,11 @@ public class IocExtractor {
         "\\b[a-fA-F0-9]{32}\\b|\\b[a-fA-F0-9]{64}\\b"
     );
 
+    // Capture complete HTTP(S) indicators; trailing sentence punctuation is removed below.
+    private static final Pattern URL_PATTERN = Pattern.compile("(?i)\\bhttps?://[^\\s<>\\\"']+");
+
     /**
-     * Extracts unique IP addresses and hashes from unstructured threat text.
+     * Extracts unique URLs, IP addresses, and hashes from unstructured threat text.
      * 
      * @param unstructuredText The raw text from an advisory or threat report.
      * @return A deduplicated list of found IoCs.
@@ -39,6 +42,16 @@ public class IocExtractor {
 
         if (unstructuredText == null || unstructuredText.isEmpty()) {
             return new ArrayList<>(iocs);
+        }
+
+        // URLs precede their component IPs in the stable result order.
+        Matcher urlMatcher = URL_PATTERN.matcher(unstructuredText);
+        while (urlMatcher.find()) {
+            String url = urlMatcher.group();
+            while (!url.isEmpty() && ".,;:!?)\\]}".indexOf(url.charAt(url.length() - 1)) >= 0) {
+                url = url.substring(0, url.length() - 1);
+            }
+            if (!url.isEmpty()) iocs.add("URL: " + url);
         }
 
         // Match IP addresses
