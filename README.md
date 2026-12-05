@@ -246,3 +246,17 @@ You can watch the complete feature demonstration walkthrough of **Orion Threat I
 * **6:24** - New Feature 1: Multi-Select Batch Export
 * **6:58** - New Feature 2: Live Threat News Carousel Footer
 * **7:28** - CLI Terminal Demonstration (Dual-Mode Architecture)
+
+## Stage 3: Build, Testing & KUMA Evaluation
+
+### Prerequisites
+- Java 21 & Apache Maven 3.9+
+- Docker Desktop
+- Environment variables (never hardcoded):
+  - `GROQ_API_KEY` — Groq API key for LLM inference
+  - `KUMA_API_KEY` — KUMA evaluation API key
+  - `KUMA_MAX_STEPS=4` — Maximum turns per evaluation Case
+
+### 1. Run Deterministic JUnit 5 Tests
+```powershell
+mvn test
