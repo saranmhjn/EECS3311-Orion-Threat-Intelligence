@@ -260,3 +260,33 @@ You can watch the complete feature demonstration walkthrough of **Orion Threat I
 ### 1. Run Deterministic JUnit 5 Tests
 ```powershell
 mvn test
+```
+Runs 24 unit and integration tests across 8 suites (`IocExtractorTest`, `LogParserToolTest`, `ToolManagerTest`, `CommandManagerTest`, `AgentControllerTest`, `AgentMemoryManagerTest`, `AdvisoryRepositoryIntegrationTest`, and `EvalMainTest`).
+
+### 2. Package JAR & Build Evaluation Container
+Package `target/my-agent.jar`, copy it into the `course-demo` evaluation harness directory (where the `Dockerfile` is located), and build the image:
+```powershell
+mvn package
+Copy-Item ".\target\my-agent.jar" "<path-to-course-demo>\my-agent.jar" -Force
+cd "<path-to-course-demo>"
+docker build -t java-agent-eval:course .
+```
+
+### 3. Run Local Multi-Turn Preflight Check
+Verifies `--eval-session` stdin/stdout JSON framing, multi-turn memory retention, and OpenTelemetry span capture:
+```powershell
+docker run --rm -e GROQ_API_KEY java-agent-eval:course python /lesson/preflight.py
+```
+
+### 4. Run Official KUMA Evaluation (`CAND-007` v1)
+Uses the agent profile in `eval/requirement.md` and writes Case/Report JSON artifacts to `results/`:
+```powershell
+$env:KUMA_MAX_STEPS = "4"
+docker run --rm -e KUMA_API_KEY -e GROQ_API_KEY -e KUMA_MAX_STEPS `
+  --mount "type=bind,source=$($PWD.Path)/results,target=/results" `
+  java-agent-eval:course
+```
+
+### Stage 3 Artifacts
+- **Validation Report:** `stage3-report.docx` (or `stage3-report.pdf`)
+- **Evaluation Evidence:** `results/` (10 official `CAND-007` Cases + Retest 1, indexed in `results/INDEX.md`)
